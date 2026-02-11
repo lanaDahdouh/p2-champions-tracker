@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P2 Champions Tracker - EGIS ME&SA</title>
+<style>
+  :root {
+    --primary: #1a3a5c;
+    --primary-light: #2a5a8c;
+    --accent: #e8792f;
+    --success: #27ae60;
+    --warning: #f39c12;
+    --danger: #e74c3c;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #2c3e50;
+    --text-light: #7f8c8d;
+    --border: #dce1e8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    color: white; padding: 20px 32px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  header h1 { font-size: 1.4rem; font-weight: 600; }
+  header .subtitle { font-size: 0.85rem; opacity: 0.8; margin-top: 2px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .header-actions { display: flex; gap: 8px; }
+  .header-actions button {
+    background: rgba(255,255,255,0.15); color: white;
+    border: 1px solid rgba(255,255,255,0.3); padding: 8px 16px;
+    border-radius: 6px; cursor: pointer; font-size: 0.82rem; transition: all 0.2s;
+  }
+  .header-actions button:hover { background: rgba(255,255,255,0.25); }
+
+  /* Sync indicator */
+  .sync-indicator {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.78rem; padding: 6px 14px;
+    background: rgba(255,255,255,0.1); border-radius: 20px;
+  }
+  .sync-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; flex-shrink: 0;
+  }
+  .sync-dot.online { background: #2ecc71; box-shadow: 0 0 6px #2ecc71; }
+  .sync-dot.syncing { background: var(--warning); animation: pulse 1s infinite; }
+  .sync-dot.offline { background: var(--danger); }
+  .sync-dot.not-configured { background: var(--text-light); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* Dashboard */
+  .dashboard {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px; padding: 24px 32px; max-width: 1400px; margin: 0 auto;
+  }
+  .stat-card {
+    background: var(--card); border-radius: 10px; padding: 18px 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); border-left: 4px solid var(--border);
+    transition: transform 0.15s;
+  }
+  .stat-card:hover { transform: translateY(-2px); }
+  .stat-card .stat-value { font-size: 1.8rem; font-weight: 700; }
+  .stat-card .stat-label { font-size: 0.78rem; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+  .stat-card.total { border-left-color: var(--primary); }
+  .stat-card.total .stat-value { color: var(--primary); }
+  .stat-card.completed { border-left-color: var(--success); }
+  .stat-card.completed .stat-value { color: var(--success); }
+  .stat-card.in-progress { border-left-color: var(--warning); }
+  .stat-card.in-progress .stat-value { color: var(--warning); }
+  .stat-card.pending-card { border-left-color: var(--danger); }
+  .stat-card.pending-card .stat-value { color: var(--danger); }
+  .stat-card.countries { border-left-color: var(--accent); }
+  .stat-card.countries .stat-value { color: var(--accent); }
+
+  /* Progress bar */
+  .progress-bar-container { padding: 0 32px 8px; max-width: 1400px; margin: 0 auto; }
+  .progress-bar-bg { background: #e0e4ea; border-radius: 8px; height: 10px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 8px; background: linear-gradient(90deg, var(--success) 0%, #2ecc71 100%); transition: width 0.5s ease; }
+  .progress-text { font-size: 0.78rem; color: var(--text-light); margin-top: 4px; text-align: right; }
+
+  /* Collapsible panels */
+  .panel-section { padding: 0 32px 24px; max-width: 1400px; margin: 0 auto; }
+  .panel { background: var(--card); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .panel-header {
+    background: var(--primary); color: white; padding: 14px 20px;
+    font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .panel-header:hover { background: var(--primary-light); }
+  .panel-body { padding: 20px; display: none; }
+  .panel-body.open { display: block; }
+  .email-template {
+    background: #f9fafb; border: 1px solid var(--border); border-radius: 8px;
+    padding: 20px; font-size: 0.85rem; line-height: 1.7; white-space: pre-wrap;
+  }
+  .email-template strong { color: var(--primary); }
+  .copy-btn {
+    margin-top: 12px; background: var(--accent); color: white; border: none;
+    padding: 8px 18px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+  }
+  .copy-btn:hover { background: #d06a25; }
+  .agenda-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .agenda-table th { background: #f0f4fa; padding: 10px 14px; text-align: left; font-weight: 600; }
+  .agenda-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+
+  /* Controls */
+  .controls {
+    padding: 16px 32px; display: flex; gap: 12px; flex-wrap: wrap;
+    align-items: center; max-width: 1400px; margin: 0 auto;
+  }
+  .controls input, .controls select {
+    padding: 9px 14px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.85rem; background: var(--card); color: var(--text);
+  }
+  .controls input { width: 240px; }
+  .controls input:focus, .controls select:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(42,90,140,0.1); }
+
+  /* Table */
+  .table-wrapper { padding: 0 32px 32px; max-width: 1400px; margin: 0 auto; overflow-x: auto; }
+  table.tracker { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 0.85rem; }
+  table.tracker thead { background: var(--primary); color: white; }
+  table.tracker thead th {
+    padding: 12px 14px; text-align: left; font-weight: 600; font-size: 0.78rem;
+    text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  table.tracker thead th:hover { background: var(--primary-light); }
+  table.tracker tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  table.tracker tbody tr:hover { background: #f0f4fa; }
+  table.tracker tbody tr:last-child { border-bottom: none; }
+  table.tracker td { padding: 10px 14px; vertical-align: middle; }
+
+  .bl-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+  .bl-energy { background: #e8f5e9; color: #2e7d32; }
+  .bl-consulting { background: #e3f2fd; color: #1565c0; }
+  .bl-transport { background: #fff3e0; color: #e65100; }
+  .bl-all { background: #f3e5f5; color: #7b1fa2; }
+
+  .status-select {
+    padding: 5px 10px; border-radius: 16px; border: none; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; appearance: none; -webkit-appearance: none; text-align: center; min-width: 110px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center; padding-right: 22px;
+  }
+  .status-select.pending { background-color: #fdecea; color: var(--danger); }
+  .status-select.in-progress { background-color: #fef9e7; color: #d4a017; }
+  .status-select.completed { background-color: #e8f8f0; color: var(--success); }
+
+  .checkbox-cell { text-align: center; }
+  .checkbox-cell input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: var(--success); }
+  .remarks-input {
+    width: 100%; min-width: 140px; border: 1px solid transparent; padding: 5px 8px;
+    border-radius: 4px; font-size: 0.82rem; background: transparent; color: var(--text); transition: all 0.2s;
+  }
+  .remarks-input:hover { border-color: var(--border); background: #fafbfc; }
+  .remarks-input:focus { outline: none; border-color: var(--primary-light); background: white; box-shadow: 0 0 0 2px rgba(42,90,140,0.1); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--primary); color: white;
+    padding: 12px 20px; border-radius: 8px; font-size: 0.85rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2); opacity: 0; transform: translateY(16px);
+    transition: all 0.3s; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Setup Modal */
+  .modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white; border-radius: 12px; padding: 32px; max-width: 600px; width: 90%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { color: var(--primary); margin-bottom: 8px; font-size: 1.2rem; }
+  .modal p { color: var(--text-light); font-size: 0.85rem; margin-bottom: 16px; line-height: 1.6; }
+  .modal label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 6px; color: var(--text); }
+  .modal input[type="text"] {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.85rem; margin-bottom: 16px;
+  }
+  .modal input[type="text"]:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(42,90,140,0.1); }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+  .btn-primary {
+    background: var(--primary); color: white; border: none; padding: 10px 24px;
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+  }
+  .btn-primary:hover { background: var(--primary-light); }
+  .btn-secondary {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+  }
+  .btn-secondary:hover { background: #e8eaf0; }
+  .setup-steps { background: #f9fafb; border-radius: 8px; padding: 16px; margin-bottom: 16px; font-size: 0.82rem; line-height: 1.8; }
+  .setup-steps ol { padding-left: 20px; }
+  .setup-steps code { background: #e8eaf0; padding: 2px 6px; border-radius: 3px; font-size: 0.8rem; }
+
+  @media (max-width: 768px) {
+    header { padding: 16px; }
+    .dashboard { padding: 16px; }
+    .controls { padding: 12px 16px; }
+    .table-wrapper { padding: 0 16px 16px; }
+    .controls input { width: 100%; }
+    .panel-section { padding: 0 16px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>P2 Champions Tracker</h1>
+    <div class="subtitle">EGIS ME&SA -- Onboarding Progress</div>
+  </div>
+  <div class="header-right">
+    <div class="sync-indicator" id="syncIndicator">
+      <span class="sync-dot not-configured" id="syncDot"></span>
+      <span id="syncText">Local mode</span>
+    </div>
+    <div class="header-actions">
+      <button onclick="openSetup()">Setup Sync</button>
+      <button onclick="refreshFromCloud()">Refresh</button>
+      <button onclick="exportCSV()">Export CSV</button>
+      <button onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+</header>
+
+<!-- Dashboard -->
+<div class="dashboard" id="dashboard"></div>
+
+<!-- Progress Bar -->
+<div class="progress-bar-container">
+  <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+  <div class="progress-text" id="progressText"></div>
+</div>
+
+<!-- Email Template -->
+<div class="panel-section">
+  <div class="panel">
+    <div class="panel-header" onclick="togglePanel('emailBody')">Draft Onboarding Email <span id="emailArrow">&#9660;</span></div>
+    <div class="panel-body" id="emailBody">
+      <div class="email-template" id="emailTemplate"><strong>Subject:</strong> Welcome to the P2 Champions Network -- Onboarding & Kick-off Meeting
+
+Dear P2 Champion,
+
+You have been selected as a <strong>P2 Champion</strong> for your respective Business Line / Service Line / Country. This is a key role in driving P2 performance across ME&SA, and we count on your engagement to make a real difference.
+
+<strong>What is a P2 Champion?</strong>
+You will be the focal point for P2 topics (Monthly Progress Reports, project performance tracking, hard close, and continuous improvement) within your scope. You will relay key messages, support your teams, and flag issues early.
+
+<strong>Your responsibilities include:</strong>
+- Ensuring timely and quality MPR submissions for projects in your scope
+- Coordinating with Project Managers and Project Directors on P2 deliverables
+- Escalating blockers or recurring issues to the P2 Central Team
+- Attending the monthly P2 Champions sync (30 min)
+- Sharing best practices and lessons learned across the network
+
+<strong>Next Step -- Kick-off Meeting</strong>
+We are scheduling a <strong>30-minute onboarding session</strong> to walk you through the role, tools, and expectations. Please find the invite in your calendar shortly.
+
+If you have any questions before the session, feel free to reach out.
+
+Looking forward to working with you.
+
+Best regards,
+[Your name]
+P2 / Operations Team -- EGIS ME&SA</div>
+      <button class="copy-btn" onclick="copyEmail()">Copy to Clipboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- Meeting Agenda -->
+<div class="panel-section">
+  <div class="panel">
+    <div class="panel-header" onclick="togglePanel('agendaBody')">30-Min Meeting Agenda <span id="agendaArrow">&#9660;</span></div>
+    <div class="panel-body" id="agendaBody">
+      <table class="agenda-table">
+        <thead><tr><th>Time</th><th>Topic</th><th>Lead</th></tr></thead>
+        <tbody>
+          <tr><td>0 - 5 min</td><td>Welcome & introductions</td><td>You</td></tr>
+          <tr><td>5 - 10 min</td><td>Context: Why P2 Champions? Role within the P2 framework</td><td>You</td></tr>
+          <tr><td>10 - 15 min</td><td>Scope & responsibilities per champion (BL/SL/Country mapping)</td><td>You</td></tr>
+          <tr><td>15 - 20 min</td><td>Tools & processes: MPR workflow, reporting calendar, key deadlines</td><td>You</td></tr>
+          <tr><td>20 - 25 min</td><td>Communication channels, escalation path, tracker overview</td><td>You</td></tr>
+          <tr><td>25 - 30 min</td><td>Q&A and next steps</td><td>All</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="controls">
+  <input type="text" id="searchInput" placeholder="Search champion, country, SL..." oninput="renderTable()">
+  <select id="filterBL" onchange="renderTable()">
+    <option value="">All Business Lines</option>
+    <option value="Energy & Sustainable Cities">Energy & Sustainable Cities</option>
+    <option value="Consulting & Operations">Consulting & Operations</option>
+    <option value="Transportation">Transportation</option>
+    <option value="All BLs/SLs">All BLs/SLs</option>
+  </select>
+  <select id="filterCountry" onchange="renderTable()">
+    <option value="">All Countries</option>
+    <option value="KSA">KSA</option>
+    <option value="UAE">UAE</option>
+    <option value="India">India</option>
+    <option value="Qatar">Qatar</option>
+    <option value="Egypt">Egypt</option>
+    <option value="Kuwait">Kuwait</option>
+    <option value="Bahrain">Bahrain</option>
+  </select>
+  <select id="filterStatus" onchange="renderTable()">
+    <option value="">All Statuses</option>
+    <option value="Pending">Pending</option>
+    <option value="In Progress">In Progress</option>
+    <option value="Completed">Completed</option>
+  </select>
+</div>
+
+<!-- Tracker Table -->
+<div class="table-wrapper">
+  <table class="tracker">
+    <thead>
+      <tr>
+        <th onclick="sortTable('id')"># <span class="sort-arrow">&#9650;</span></th>
+        <th onclick="sortTable('bl')">Business Line <span class="sort-arrow">&#9650;</span></th>
+        <th onclick="sortTable('country')">Country <span class="sort-arrow">&#9650;</span></th>
+        <th onclick="sortTable('sl')">Service Line <span class="sort-arrow">&#9650;</span></th>
+        <th onclick="sortTable('champion')">Champion(s) <span class="sort-arrow">&#9650;</span></th>
+        <th>Scope / Notes</th>
+        <th onclick="sortTable('status')">Onboarding Status <span class="sort-arrow">&#9650;</span></th>
+        <th>Email Sent</th>
+        <th>Kick-off Attended</th>
+        <th>Remarks</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Setup Modal -->
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <h2>Connect to Google Sheets</h2>
+    <p>Link this tracker to a Google Sheet so your team can view and update progress together in real time.</p>
+    <div class="setup-steps">
+      <ol>
+        <li>Create a new <strong>Google Sheet</strong> named "P2 Champions Tracker"</li>
+        <li>In row 1, add these headers (one per column):<br>
+          <code>id</code> <code>bl</code> <code>country</code> <code>sl</code> <code>champion</code> <code>notes</code> <code>status</code> <code>emailSent</code> <code>kickoff</code> <code>remarks</code>
+        </li>
+        <li>Go to <strong>Extensions > Apps Script</strong></li>
+        <li>Delete any existing code, paste the contents of <code>GoogleAppsScript.js</code></li>
+        <li>Click <strong>Deploy > New deployment</strong></li>
+        <li>Type: <strong>Web app</strong>, Execute as: <strong>Me</strong>, Access: <strong>Anyone</strong></li>
+        <li>Click <strong>Deploy</strong>, authorize, and copy the <strong>Web app URL</strong></li>
+      </ol>
+    </div>
+    <label for="scriptUrl">Google Apps Script Web App URL</label>
+    <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/...../exec">
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeSetup()">Cancel</button>
+      <button class="btn-secondary" onclick="saveAndInit()">Save & Push Data to Sheet</button>
+      <button class="btn-primary" onclick="saveSetup()">Save & Connect</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const STORAGE_KEY = 'p2_champions_tracker_v1';
+const CONFIG_KEY = 'p2_champions_config';
+const REFRESH_INTERVAL = 30000; // Auto-refresh every 30 seconds
+
+const countryFlags = {
+  'KSA': '\u{1F1F8}\u{1F1E6}', 'UAE': '\u{1F1E6}\u{1F1EA}', 'India': '\u{1F1EE}\u{1F1F3}',
+  'Qatar': '\u{1F1F6}\u{1F1E6}', 'Egypt': '\u{1F1EA}\u{1F1EC}', 'Kuwait': '\u{1F1F0}\u{1F1FC}',
+  'Bahrain': '\u{1F1E7}\u{1F1ED}'
+};
+
+const defaultData = [
+  { id:1, bl:'Energy & Sustainable Cities', country:'KSA', sl:'Building', champion:'Alexander Nate', notes:'PMC/Supervision', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:2, bl:'Energy & Sustainable Cities', country:'KSA', sl:'Building', champion:'Ishan Kalra', notes:'GE (Design + Supervision)', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:3, bl:'Energy & Sustainable Cities', country:'KSA', sl:'Architecture', champion:'Nora Kasabreh', notes:'incl. Jordan Omrania', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:4, bl:'Energy & Sustainable Cities', country:'UAE', sl:'Building', champion:'Emiliana Mocibob + Chris Jaber', notes:'GE', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:5, bl:'Energy & Sustainable Cities', country:'UAE', sl:'Architecture', champion:'Ankit Kumawat + Jelena Stanic', notes:'Design + Supervision', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:6, bl:'Energy & Sustainable Cities', country:'UAE', sl:'Water Env. & Energy Transition', champion:'Aurore Fournet', notes:'WEET', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:7, bl:'Energy & Sustainable Cities', country:'UAE', sl:'Nuclear', champion:'Ash', notes:'', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:8, bl:'Energy & Sustainable Cities', country:'India', sl:'Building', champion:'Praveen Kumar', notes:'EEC Bangalore', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:9, bl:'Consulting & Operations', country:'KSA', sl:'Consulting', champion:'Omar Makkouk', notes:'PMC', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:10, bl:'Consulting & Operations', country:'KSA', sl:'Consulting', champion:'Cyprien Loiseau', notes:'Advisory', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:11, bl:'Consulting & Operations', country:'UAE', sl:'Aviation', champion:'Omar Makkouk', notes:'', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:12, bl:'Transportation', country:'KSA', sl:'Urban Transport', champion:'Ait Salah', notes:'PMC, Supervision & Design', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:13, bl:'Transportation', country:'UAE', sl:'All Transport SLs', champion:'Nouman Tabassum', notes:'', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:14, bl:'All BLs/SLs', country:'Qatar', sl:'All', champion:'Maysoun Attia', notes:'PMC & Design', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:15, bl:'All BLs/SLs', country:'Egypt', sl:'All', champion:'Maysoun Noufal', notes:'PMC & Design', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:16, bl:'All BLs/SLs', country:'Kuwait', sl:'All', champion:'Johny Saad', notes:'PMC & Design', status:'Pending', emailSent:false, kickoff:false, remarks:'' },
+  { id:17, bl:'All BLs/SLs', country:'Bahrain', sl:'All', champion:'Sharmarke-Sheik Ali', notes:'PMC & Design', status:'Pending', emailSent:false, kickoff:false, remarks:'' }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let champions = [];
+let sortCol = 'id';
+let sortAsc = true;
+let scriptUrl = 'https://script.google.com/macros/s/AKfycbzPH3brQsXmV95scGRkzWSu_vzXWK90RN3cRD-UG4xwjS8rB4U6RKf1Mt08aUoYeUQUwg/exec';
+let refreshTimer = null;
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  loadConfig();
+  champions = loadLocal();
+  renderTable();
+  if (scriptUrl) {
+    fetchFromCloud();
+    startAutoRefresh();
+  }
+}
+
+function loadConfig() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}');
+    scriptUrl = cfg.scriptUrl || '';
+  } catch(e) { scriptUrl = ''; }
+}
+
+function saveConfig() {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ scriptUrl }));
+}
+
+function loadLocal() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(defaultData));
+}
+
+function saveLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(champions));
+}
+
+// ============================================================
+// CLOUD SYNC (Google Sheets via Apps Script)
+// ============================================================
+function setSyncStatus(state, text) {
+  const dot = document.getElementById('syncDot');
+  const label = document.getElementById('syncText');
+  dot.className = 'sync-dot ' + state;
+  label.textContent = text;
+}
+
+async function fetchFromCloud() {
+  if (!scriptUrl) { setSyncStatus('not-configured', 'Local mode'); return; }
+  setSyncStatus('syncing', 'Syncing...');
+  try {
+    const res = await fetch(scriptUrl);
+    const json = await res.json();
+    if (json.success && json.data && json.data.length > 0) {
+      champions = json.data;
+      saveLocal();
+      renderTable();
+      const now = new Date().toLocaleTimeString();
+      setSyncStatus('online', 'Synced ' + now);
+    } else if (json.success && json.data && json.data.length === 0) {
+      setSyncStatus('online', 'Sheet empty - push data first');
+    } else {
+      setSyncStatus('offline', 'Sync error');
+    }
+  } catch(e) {
+    console.error('Fetch error:', e);
+    setSyncStatus('offline', 'Offline');
+  }
+}
+
+async function pushUpdate(id, fields) {
+  if (!scriptUrl) return;
+  setSyncStatus('syncing', 'Saving...');
+  try {
+    await fetch(scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'update', id, fields })
+    });
+    const now = new Date().toLocaleTimeString();
+    setSyncStatus('online', 'Synced ' + now);
+  } catch(e) {
+    console.error('Push error:', e);
+    setSyncStatus('offline', 'Save failed - offline');
+  }
+}
+
+async function pushInitData() {
+  if (!scriptUrl) return;
+  setSyncStatus('syncing', 'Pushing data...');
+  try {
+    const res = await fetch(scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'init', data: champions })
+    });
+    const json = await res.json();
+    if (json.success) {
+      const now = new Date().toLocaleTimeString();
+      setSyncStatus('online', 'Data pushed ' + now);
+      showToast('Data pushed to Google Sheet');
+    } else {
+      setSyncStatus('offline', 'Push failed');
+    }
+  } catch(e) {
+    console.error('Init push error:', e);
+    setSyncStatus('offline', 'Push failed');
+  }
+}
+
+function refreshFromCloud() {
+  if (!scriptUrl) { showToast('Set up Google Sheets sync first'); openSetup(); return; }
+  fetchFromCloud();
+  showToast('Refreshing from Google Sheet...');
+}
+
+function startAutoRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  if (scriptUrl) {
+    refreshTimer = setInterval(fetchFromCloud, REFRESH_INTERVAL);
+  }
+}
+
+// ============================================================
+// SETUP MODAL
+// ============================================================
+function openSetup() {
+  document.getElementById('scriptUrl').value = scriptUrl;
+  document.getElementById('setupModal').classList.add('open');
+}
+
+function closeSetup() {
+  document.getElementById('setupModal').classList.remove('open');
+}
+
+function saveSetup() {
+  scriptUrl = document.getElementById('scriptUrl').value.trim();
+  saveConfig();
+  closeSetup();
+  if (scriptUrl) {
+    fetchFromCloud();
+    startAutoRefresh();
+    showToast('Connected! Syncing with Google Sheet...');
+  } else {
+    setSyncStatus('not-configured', 'Local mode');
+    showToast('Sync disconnected - using local mode');
+  }
+}
+
+function saveAndInit() {
+  scriptUrl = document.getElementById('scriptUrl').value.trim();
+  if (!scriptUrl) { showToast('Please enter the Web App URL first'); return; }
+  saveConfig();
+  closeSetup();
+  pushInitData();
+  startAutoRefresh();
+}
+
+// ============================================================
+// TABLE RENDERING
+// ============================================================
+function getBLClass(bl) {
+  if (bl.includes('Energy')) return 'bl-energy';
+  if (bl.includes('Consulting')) return 'bl-consulting';
+  if (bl.includes('Transport')) return 'bl-transport';
+  return 'bl-all';
+}
+
+function updateDashboard() {
+  const total = champions.length;
+  const completed = champions.filter(c => c.status === 'Completed').length;
+  const inProgress = champions.filter(c => c.status === 'In Progress').length;
+  const pending = champions.filter(c => c.status === 'Pending').length;
+  const countries = [...new Set(champions.map(c => c.country))].length;
+
+  document.getElementById('dashboard').innerHTML = `
+    <div class="stat-card total"><div class="stat-value">${total}</div><div class="stat-label">Total Champions</div></div>
+    <div class="stat-card completed"><div class="stat-value">${completed}</div><div class="stat-label">Onboarded</div></div>
+    <div class="stat-card in-progress"><div class="stat-value">${inProgress}</div><div class="stat-label">In Progress</div></div>
+    <div class="stat-card pending-card"><div class="stat-value">${pending}</div><div class="stat-label">Pending</div></div>
+    <div class="stat-card countries"><div class="stat-value">${countries}</div><div class="stat-label">Countries</div></div>
+  `;
+
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${completed} of ${total} champions onboarded (${pct}%)`;
+}
+
+function getFilteredData() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const bl = document.getElementById('filterBL').value;
+  const country = document.getElementById('filterCountry').value;
+  const status = document.getElementById('filterStatus').value;
+
+  return champions.filter(c => {
+    if (bl && c.bl !== bl) return false;
+    if (country && c.country !== country) return false;
+    if (status && c.status !== status) return false;
+    if (search) {
+      const haystack = `${c.champion} ${c.country} ${c.sl} ${c.bl} ${c.notes} ${c.remarks}`.toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
+}
+
+function sortTable(col) {
+  if (sortCol === col) { sortAsc = !sortAsc; } else { sortCol = col; sortAsc = true; }
+  renderTable();
+}
+
+function renderTable() {
+  let data = getFilteredData();
+  data.sort((a, b) => {
+    let va = a[sortCol], vb = b[sortCol];
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    if (va < vb) return sortAsc ? -1 : 1;
+    if (va > vb) return sortAsc ? 1 : -1;
+    return 0;
+  });
+
+  document.getElementById('tableBody').innerHTML = data.map(c => `
+    <tr>
+      <td><strong>${c.id}</strong></td>
+      <td><span class="bl-badge ${getBLClass(c.bl)}">${c.bl}</span></td>
+      <td>${countryFlags[c.country] || ''} ${c.country}</td>
+      <td>${c.sl}</td>
+      <td><strong>${c.champion}</strong></td>
+      <td>${c.notes}</td>
+      <td>
+        <select class="status-select ${c.status.toLowerCase().replace(' ', '-')}" onchange="updateStatus(${c.id}, this.value)">
+          <option value="Pending" ${c.status==='Pending'?'selected':''}>Pending</option>
+          <option value="In Progress" ${c.status==='In Progress'?'selected':''}>In Progress</option>
+          <option value="Completed" ${c.status==='Completed'?'selected':''}>Completed</option>
+        </select>
+      </td>
+      <td class="checkbox-cell"><input type="checkbox" ${c.emailSent?'checked':''} onchange="updateCheck(${c.id}, 'emailSent', this.checked)"></td>
+      <td class="checkbox-cell"><input type="checkbox" ${c.kickoff?'checked':''} onchange="updateCheck(${c.id}, 'kickoff', this.checked)"></td>
+      <td><input type="text" class="remarks-input" value="${escapeHtml(c.remarks)}" placeholder="Add notes..." onchange="updateRemarks(${c.id}, this.value)"></td>
+    </tr>
+  `).join('');
+
+  updateDashboard();
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML.replace(/"/g, '&quot;');
+}
+
+// ============================================================
+// DATA UPDATES
+// ============================================================
+function updateStatus(id, value) {
+  const c = champions.find(x => x.id === id);
+  if (c) { c.status = value; saveLocal(); pushUpdate(id, { status: value }); renderTable(); showToast('Status updated'); }
+}
+
+function updateCheck(id, field, value) {
+  const c = champions.find(x => x.id === id);
+  if (c) { c[field] = value; saveLocal(); pushUpdate(id, { [field]: value }); showToast('Saved'); }
+}
+
+function updateRemarks(id, value) {
+  const c = champions.find(x => x.id === id);
+  if (c) { c.remarks = value; saveLocal(); pushUpdate(id, { remarks: value }); showToast('Remarks saved'); }
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+function exportCSV() {
+  const headers = ['#','Business Line','Country','Service Line','Champion(s)','Scope/Notes','Onboarding Status','Email Sent','Kick-off Attended','Remarks'];
+  const rows = champions.map(c => [c.id, c.bl, c.country, c.sl, c.champion, c.notes, c.status, c.emailSent?'Yes':'No', c.kickoff?'Yes':'No', c.remarks]);
+  let csv = headers.join(',') + '\n' + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'P2_Champions_Tracker.csv';
+  a.click();
+  showToast('CSV exported');
+}
+
+function resetAll() {
+  if (confirm('Reset all champions to default? This will clear all your progress.')) {
+    champions = JSON.parse(JSON.stringify(defaultData));
+    saveLocal();
+    if (scriptUrl) pushInitData();
+    renderTable();
+    showToast('Tracker reset');
+  }
+}
+
+function togglePanel(id) {
+  const body = document.getElementById(id);
+  body.classList.toggle('open');
+  const arrowId = id === 'emailBody' ? 'emailArrow' : 'agendaArrow';
+  document.getElementById(arrowId).innerHTML = body.classList.contains('open') ? '\u25B2' : '\u25BC';
+}
+
+function copyEmail() {
+  const text = document.getElementById('emailTemplate').innerText;
+  navigator.clipboard.writeText(text).then(() => showToast('Email copied to clipboard'));
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// Start
+init();
+</script>
+</body>
+</html>
